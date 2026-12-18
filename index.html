@@ -2037,14 +2037,15 @@ bubble('¡Hola! Contame tus gastos como si le escribieras a un amigo: monto, en 
 })();
 
 /* ---------- Sincronización con Juntos Gestión (honorarios de martillero cobrados) ---------- */
-let JG={st:'',msg:'',at:'',n:0};
+var JG=JG||{st:'',msg:'',at:'',n:0};
 function jgCard(){
   if(window.claude)return '';
+  if(!JG)JG={st:'',msg:'',at:'',n:0};
   const last=S.jgAt?new Date(S.jgAt):null,n=COMM.filter(c=>c.src==='juntos').length;
   const t=JG.st==='run'?'Sincronizando…':JG.msg||(last?`Última sincronización: ${last.toLocaleDateString('es-AR')} ${last.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})} · ${n} comisión${n===1?'':'es'} traída${n===1?'':'s'}.`:'Todavía no se sincronizó.');
   return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Desde Juntos Gestión</h2><p class="small muted" style="margin:4px 0 0">Las comisiones que marcás como cobradas en «Mis honorarios» (operaciones desde noviembre 2026) se cargan solas acá. ${esc(t)}</p></div><button class="btn" onclick="jgSync(true)" ${JG.st==='run'?'disabled':''}>Sincronizar ahora</button></div></div>`;
 }
-let jgFb=null;
+var jgFb=null;
 async function jgInit(){
   if(jgFb)return jgFb;
   if(!window.FIREBASE_CONFIG){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='../embudo/firebase-config.js?v='+Date.now();sc.onload=res;sc.onerror=()=>rej(new Error('config'));document.head.appendChild(sc)})}
