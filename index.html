@@ -2043,7 +2043,7 @@ function jgCard(){
   if(!JG)JG={st:'',msg:'',at:'',n:0};
   const last=S.jgAt?new Date(S.jgAt):null,n=COMM.filter(c=>c.src==='juntos').length;
   const t=JG.st==='run'?'Sincronizando…':JG.msg||(last?`Última sincronización: ${last.toLocaleDateString('es-AR')} ${last.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})} · ${n} comisión${n===1?'':'es'} traída${n===1?'':'s'}.`:'Todavía no se sincronizó.');
-  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Desde Juntos Gestión</h2><p class="small muted" style="margin:4px 0 0">Las comisiones que marcás como cobradas en «Mis honorarios» (operaciones desde noviembre 2026) se cargan solas acá. ${esc(t)}</p></div><button class="btn" onclick="jgSync(true)" ${JG.st==='run'?'disabled':''}>Sincronizar ahora</button></div></div>`;
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Desde Juntos Gestión</h2><p class="small muted" style="margin:4px 0 0">Las comisiones que marcás como cobradas en «Mis honorarios» (operaciones desde noviembre 2026) se cargan solas acá, en el mes de la operación. ${esc(t)}</p></div><button class="btn" onclick="jgSync(true)" ${JG.st==='run'?'disabled':''}>Sincronizar ahora</button></div></div>`;
 }
 var jgFb=null;
 async function jgInit(){
@@ -2068,7 +2068,7 @@ async function jgSync(manual){
     const list=S.commissions||(S.commissions=[]);
     for(const d of docs){
       const id='jg_'+d.cid,usd=+d.usd||0,ars=+d.ars||0;
-      const base={date:d.fechaCobro||today(),opDate:d.fechaOp||'',operation:d.operacion||'Venta',jurisdiction:d.juris||'',address:d.direccion||'',agent:d.agente||'',usd,ars,src:'juntos',cierreId:d.cid};
+      const base={date:d.fechaOp||d.fechaCobro||today(),opDate:d.fechaOp||'',paidOn:d.fechaCobro||'',operation:d.operacion||'Venta',jurisdiction:d.juris||'',address:d.direccion||'',agent:d.agente||'',usd,ars,src:'juntos',cierreId:d.cid};
       const i=list.findIndex(x=>x.id===id);
       if(i<0){list.push(Object.assign({id,month:mk(base.date),rate:usd>0?(+d.cot||S.rates.USD||0):0,pending:false},base));nuevos++}
       else{const cur=list[i],keep=cur.userEdit||{};const upd={};for(const k of Object.keys(base)){if(!keep[k]&&cur[k]!==base[k])upd[k]=base[k]}if(Object.keys(upd).length){Object.assign(cur,upd);cur.month=mk(cur.date);cambios++}}
