@@ -137,6 +137,39 @@ details summary{list-style:revert}
 .mic.rec{background:var(--bad);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.55}}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--text);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;max-width:90vw;text-align:center}
+
+/* ---- revisión UX dic-2026 ---- */
+.mpick{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:112px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-weight:600;font-size:15px;white-space:nowrap;cursor:pointer}
+.mpick #month{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
+.mpick:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.tag.warn{background:transparent;border:1px solid var(--warn);color:var(--warn)}
+.warnline{color:var(--warn);font-size:12px}
+details.calc{margin-top:10px}details.calc summary{cursor:pointer;color:var(--muted);font-size:13px;min-height:32px;display:flex;align-items:center}
+details.calc .small{margin-top:4px;line-height:1.6}
+@media(min-width:1100px){main{max-width:1000px}.composer .in{max-width:1000px}}
+@media(max-width:700px),(pointer:coarse){
+  .seg button{min-height:40px;padding:8px 14px}
+  .mic{min-width:40px;min-height:40px}
+  .chip{min-height:40px}
+  .btn{min-height:44px}
+  button.x{min-width:40px;min-height:40px}
+  .tag .x{min-width:40px;min-height:40px;margin:-9px -6px}
+  button.x.sm{min-width:40px;min-height:40px}
+  details.calc summary{min-height:40px}
+}
+@media(max-width:700px) and (max-height:700px){
+  .composer{padding-top:5px;padding-bottom:5px}
+  .tabs button{padding:3px 2px 4px;font-size:10.5px}
+  .tabs button .ti{font-size:17px}
+  main{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
+  #toast{bottom:calc(120px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  header{position:static}
+  .tabs button{padding:6px 4px}
+  .composer{padding-top:4px;padding-bottom:4px}
+  main{padding-bottom:64px!important}
+}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -150,10 +183,10 @@ details summary{list-style:revert}
 <header>
   <div class="top">
     <h1>💸 Mis finanzas</h1>
-    <div class="mnav"><button class="x" data-act="mprev" aria-label="Mes anterior">‹</button><input type="month" id="month" data-act="month" aria-label="Mes"><button class="x" data-act="mnext" aria-label="Mes siguiente">›</button></div>
+    <div class="mnav"><button class="x" data-act="mprev" aria-label="Mes anterior">‹</button><label class="mpick" id="mpick"><span id="monthLbl" aria-hidden="true"></span><input type="month" id="month" data-act="month" aria-label="Mes"></label><button class="x" data-act="mnext" aria-label="Mes siguiente">›</button></div>
   </div>
   <nav class="tabs" aria-label="Secciones">
-    <button data-act="tab" data-tab="gastos" class="on"><span class="ti">💸</span><span>Gastos</span></button>
+    <button data-act="tab" data-tab="gastos" class="on" aria-current="page"><span class="ti">💸</span><span>Gastos</span></button>
     <button data-act="tab" data-tab="ing"><span class="ti">📥</span><span>Ingresos</span></button>
     <button data-act="tab" data-tab="proy"><span class="ti">📈</span><span>Proyección</span></button>
     <button data-act="tab" data-tab="mas"><span class="ti">⚙️</span><span>Más</span></button>
@@ -209,9 +242,10 @@ details summary{list-style:revert}
       </div>
       <div class="row" style="margin-bottom:8px">
         <label class="f">Subtotal en pesos<input id="kSub" type="number" step="any" data-act="ksum" style="width:150px"></label>
-        <label class="f">Impuestos (se restan)<input id="kTax" type="number" step="any" data-act="ksum" style="width:140px"></label>
-        <label class="f">Consumos en USD<input id="kUsd" type="number" step="any" style="width:120px"></label>
+        <label class="f">Impuestos que restan (si hubo USD)<input id="kTax" type="number" step="any" data-act="ksum" style="width:140px"></label>
+        <label class="f">Consumos en USD<input id="kUsd" type="number" step="any" data-act="ksum" style="width:120px"></label>
       </div>
+      <div id="kTaxHint" class="warnline" style="margin:-2px 0 8px" role="status"></div>
       <h3 style="margin-top:6px">Partes de otras personas (opcional)</h3>
       <div class="row">
         <input id="kShName" list="dlPeople" placeholder="Persona" style="width:130px">
@@ -345,7 +379,7 @@ details summary{list-style:revert}
       <details style="margin-bottom:10px"><summary class="small muted" style="cursor:pointer">Calcular los USD como base × %</summary>
         <div class="row" style="margin-top:6px"><label class="f">Base<input id="cBase" type="number" step="any" data-act="calc" style="width:130px"></label><label class="f">%<input id="cPct" type="number" step="any" value="4" data-act="calc" style="width:80px"></label></div>
       </details>
-      <div class="row" style="margin-bottom:8px"><label class="chk"><input type="checkbox" id="cPend"> Todavía no la cobré (pendiente de cobro)</label></div>
+      <div class="row" style="margin-bottom:8px"><label class="chk"><input type="checkbox" id="cPend"> Todavía no la cobré (pendiente de cobro)</label><label class="chk"><input type="checkbox" id="cFac"> 🧾 Hice factura</label></div>
       <div class="row"><label class="f grow">Comprobante (imagen)<input id="cFile" type="file" accept="image/*"></label><button class="btn" id="cAdd" data-act="addcom">Agregar comisión</button></div>
       <div id="cMsg" class="small muted" style="margin-top:8px"></div>
     </div>
@@ -403,8 +437,11 @@ const PAL=['#2f6fed','#f2994a','#27ae60','#eb5757','#9b51e0','#56ccf2','#f2c94c'
 const PAYS=['Efectivo','Débito','Crédito','Transferencia','Mercado Pago','Otro'];
 const CURS=['ARS','USD','EUR','BRL'];
 const KEY='finanzas_v1';
-const APP_V='24-nov-2026 (v11)';
+const APP_V='18-dic-2026 (v15)';
 const $=s=>document.querySelector(s);
+const MC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+function updMonthLbl(){const m=document.getElementById('month'),l=document.getElementById('monthLbl');if(!m||!l)return;const mm=/^(\d{4})-(\d{2})$/.exec(m.value||'');l.textContent=mm?MC[+mm[2]-1]+' '+mm[1]:'—'}
+(function(){const m=document.getElementById('month');if(!m)return;const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');Object.defineProperty(m,'value',{configurable:true,get(){return d.get.call(this)},set(v){d.set.call(this,v);updMonthLbl()}});m.addEventListener('input',updMonthLbl);m.addEventListener('change',updMonthLbl);m.addEventListener('click',()=>{try{m.showPicker&&m.showPicker()}catch(e){}})})();
 const p2=n=>String(n).padStart(2,'0');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -478,12 +515,56 @@ function parseNum(s){
   return parseFloat(s.replace(',','.'))||0;
 }
 const a100Re=/\b(?:100\s?%\s*(?:de\s+)?ari|(?:es|son|todo|todos|enteramente|totalmente)\s+(?:de\s+)?ari|(?:me\s+)?(?:lo\s+)?debe\s+ari|ari\s+(?:me\s+)?(?:lo\s+)?debe)\b/i;
+const MESIDX={enero:0,ene:0,febrero:1,feb:1,marzo:2,mar:2,abril:3,abr:3,mayo:4,may:4,junio:5,jun:5,julio:6,jul:6,agosto:7,ago:7,septiembre:8,setiembre:8,sep:8,set:8,octubre:9,oct:9,noviembre:10,nov:10,diciembre:11,dic:11};
+const DIASEM={domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};
+function ymd(y,m,d){const dt=new Date(y,m,d);return(dt.getFullYear()===y&&dt.getMonth()===m&&dt.getDate()===d)?dstr(dt):null}
+function whenParse(t){
+  let date=null,m;
+  const strip=()=>{t=t.replace(m[0],' ')};
+  const Y=new Date().getFullYear();
+  const fix=(d,m0,y)=>{
+    if(y){y=+y;if(y<100)y+=2000;return ymd(y,m0,d)}
+    let r=ymd(Y,m0,d);if(!r)return null;
+    if(r>today()&&(new Date(r+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5>45)r=ymd(Y-1,m0,d);
+    return r;
+  };
+  if(m=t.match(/(?:\bel\s+)?(?<![\d.,\/])\b(\d{1,2})\s+(?:de\s+)?(enero|febrero|marzo|abril|mayo|junio|julio|agosto|se[pt]iembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)\b\.?(?:\s+(?:de\s+)?(\d{4})\b)?/i)){
+    const r=fix(+m[1],MESIDX[m[2].toLowerCase()],m[3]);if(r){date=r;strip()}
+  }
+  if(!date&&(m=t.match(/(?:\bel\s+)?(?<![\d.,\/-])(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?![\d\/])(?!\s*(?:kg|kilos?|l\b|litros?|docena))/i))){
+    const d=+m[1],mo=+m[2],frac=!m[3]&&!/^\s*el\s/i.test(m[0])&&[[1,2],[1,3],[2,3],[1,4],[3,4]].some(f=>f[0]===d&&f[1]===mo);
+    if(!frac&&d>=1&&d<=31&&mo>=1&&mo<=12){const r=fix(d,mo-1,m[3]);if(r){date=r;strip()}}
+  }
+  if(!date&&(m=t.match(/(?<![\d.,])(\d{1,2})-(\d{1,2})-(\d{4})(?![\d])/))){
+    const r=fix(+m[1],+m[2]-1,m[3]);if(r){date=r;strip()}
+  }
+  if(!date&&(m=t.match(/\bante\s?ayer\b|\bantes\s+de\s+ayer\b/i))){date=dateFromOffset(-2);strip()}
+  if(!date&&(m=t.match(/\bayer\b/i))){date=dateFromOffset(-1);strip()}
+  if(!date&&(m=t.match(/\bhace\s+(\d{1,2})\s+d[ií]as?\b/i))){date=dateFromOffset(-(+m[1]));strip()}
+  if(!date&&(m=t.match(/\bhace\s+(?:una|1)\s+semana\b/i))){date=dateFromOffset(-7);strip()}
+  if(!date&&(m=t.match(/\bhace\s+(\d{1,2})\s+semanas?\b/i))){date=dateFromOffset(-7*(+m[1]));strip()}
+  if(!date&&(m=t.match(/\b(?:el\s+)?(?:pasado\s+)?(domingo|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado)(?:\s+pasado)?\b/i))){
+    const w=DIASEM[m[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')];
+    date=dateFromOffset(-((new Date().getDay()-w+7)%7));strip()
+  }
+  if(!date&&(m=t.match(/\b(?:el\s+d[ií]a|el)\s+(\d{1,2})\b(?![\d.,]*\d)(?!\s*(?:%|k\b|mil\b|lucas?\b|palos?\b|mill))/i))&&/\d/.test(t.replace(m[0],' '))){
+    const d=+m[1];if(d>=1&&d<=31){
+      const n=new Date();let r=ymd(n.getFullYear(),n.getMonth(),d);
+      if(!r||r>today()){const b=new Date(n.getFullYear(),n.getMonth()-1,1);r=ymd(b.getFullYear(),b.getMonth(),d)}
+      if(r){date=r;strip()}
+    }
+  }
+  if(!date&&(m=t.match(/\bhoy\b/i)))strip();
+  return{date,text:t.replace(/\s+/g,' ').trim()};
+}
 function localParse(text){
   const out=[];
   text.split(/\n|;/).map(s=>s.trim()).filter(Boolean).forEach(raw=>{
     let t=raw;
     if(a100Re.test(raw))t=t.replace(a100Re,' ');
     t=t.replace(/50\s?\/\s?50/,' a medias ');
+    const wh=whenParse(t);t=wh.text;
+    t=t.replace(/(?<![\d.,\/])(\d{1,2})\/(\d{1,2})(?![\d\/])/g,(x,a,b)=>({'1/2':'½','1/3':'⅓','2/3':'⅔','1/4':'¼','3/4':'¾'})[x]||' ');
     let pct=null;const pm=t.match(/(\d{1,3})\s?%/);
     if(pm){pct=Math.min(100,+pm[1]);t=t.replace(pm[0],' ')}
     const nm=t.match(/\d[\d.,]*\d|\d/);
@@ -515,12 +596,11 @@ function localParse(text){
     const ari100=a100Re.test(raw),ariPaid=!ari100&&ariRe.test(raw);
     if(ariPaid||ari100)who='Ari';
     const shared=shKw||pct!==null||ariPaid||ari100;
-    let off=0;if(/anteayer|antes de ayer/i.test(raw))off=-2;else if(/\bayer\b/i.test(raw))off=-1;
-    let desc=rest.replace(new RegExp(ariRe.source,'ig'),' ').replace(new RegExp(own100Re.source,'ig'),' ').replace(/\b(efectivo|cash|d[eé]bito|cr[eé]dito|tarjeta|compartid[oa]|a medias|dividid[oa]|transferencia|mercado ?pago)\b/ig,' ').replace(/[,;$]+/g,' ').replace(/\b(usd|u\$s|us\$|d[oó]lares?|euros?|pesos|ars)\b/ig,' ').replace(/\b(con|en|de|por)\s*$/i,' ').replace(/\s+/g,' ').trim();
+    let desc=rest.replace(new RegExp(ariRe.source,'ig'),' ').replace(new RegExp(own100Re.source,'ig'),' ').replace(/\b(?:con|en|por|a)\s+(?:la\s+)?(?:tarjeta|efectivo|cash|d[eé]bito|cr[eé]dito|transferencia|mercado ?pago|visa|master)\b/ig,' ').replace(/\b(efectivo|cash|d[eé]bito|cr[eé]dito|tarjeta|compartid[oa]|a medias|dividid[oa]|transferencia|mercado ?pago)\b/ig,' ').replace(/[,;$]+/g,' ').replace(/\b(usd|u\$s|us\$|d[oó]lares?|euros?|pesos|ars)\b/ig,' ').replace(/\bcon\s+con\b/ig,'con').replace(/\b(con|en|de|por)\s*$/i,' ').replace(/\s+/g,' ').trim();
     desc=desc.replace(/^[,\-–\s]+|[,\-–\s]+$/g,'');
     if(!desc)desc='Gasto';
     desc=desc.charAt(0).toUpperCase()+desc.slice(1);
-    out.push({desc:desc.slice(0,60),amount:num,currency:cur,category:cat,payment:pay,shared,sharedWith:who,sharePct:ari100?0:(shared?(pct==null?(ariPaid&&own100?100:50):pct):100),paidBy:ariPaid?'ari':'me',dayOffset:off});
+    out.push({desc:desc.slice(0,60),amount:num,currency:cur,category:cat,payment:pay,shared,sharedWith:who,sharePct:ari100?0:(shared?(pct==null?(ariPaid&&own100?100:50):pct):100),paidBy:ariPaid?'ari':'me',dayOffset:0,date:wh.date||undefined});
   });
   return out;
 }
@@ -528,7 +608,7 @@ function localParse(text){
 /* ---------- IA (capability sample) ---------- */
 async function aiParse(text){
   const prompt=`Sos el parser de gastos personales de un usuario argentino. Hoy es ${today()}. Interpretá el mensaje y devolvé SOLO un array JSON (sin markdown ni texto extra), un objeto por gasto, con esta forma:
-{"desc": string corta, "amount": number, "currency": "ARS"|"USD"|"EUR"|"BRL", "category": una de ${JSON.stringify(CATS)}, "payment": una de ${JSON.stringify(PAYS)} ("Otro" si no se indica), "shared": boolean, "sharedWith": string (nombre o ""), "sharePct": número 0-100 = porcentaje que paga el usuario (50 si es compartido sin más datos, 100 si no es compartido), "dayOffset": entero <= 0 (0 hoy, -1 ayer), "paidBy": "me"|"ari"}
+{"desc": string corta, "amount": number, "currency": "ARS"|"USD"|"EUR"|"BRL", "category": una de ${JSON.stringify(CATS)}, "payment": una de ${JSON.stringify(PAYS)} ("Otro" si no se indica), "shared": boolean, "sharedWith": string (nombre o ""), "sharePct": número 0-100 = porcentaje que paga el usuario (50 si es compartido sin más datos, 100 si no es compartido), "dayOffset": entero <= 0 (0 hoy, -1 ayer), "date": "AAAA-MM-DD" SOLO si el mensaje indica una fecha concreta (por ejemplo "el 10 de noviembre" o "el 12/11"; en Argentina el formato es día/mes), si no omitilo, "paidBy": "me"|"ari"}
 Entendé la jerga: "lucas" o "k" = miles, "palos" = millones. Moneda por defecto: ${S.base}. "paidBy" es quién pagó el gasto: "ari" si el mensaje dice que lo pagó o puso Ari (la pareja del usuario), si no "me". Si pagó Ari y el usuario se lo debe todo ("a cargo mío", "se lo debo", "100% mío"), devolvé paidBy "ari", shared true, sharedWith "Ari" y sharePct 100. Si pagó Ari, "shared" debe ser true y "sharedWith" "Ari" (sharePct = % que le corresponde al usuario, 50 si no se aclara). Si el gasto es 100% de Ari (lo pagó el usuario pero Ari se lo debe completo, por ejemplo \"100% de Ari\", \"es de Ari\", \"me lo debe Ari\"), devolvé paidBy \"me\", shared true, sharedWith \"Ari\" y sharePct 0. Si no hay ningún monto devolvé [].
 Mensaje: """${text}"""`;
   const r=await sampleFn.json(prompt,{modelTier:'quick',cache:false});
@@ -545,7 +625,8 @@ function norm(x){
   const shared=ariPaid||!!x.shared;
   let pct=shared?Number(x.sharePct):100;
   if(!(pct>=0&&pct<=100))pct=shared?50:100;
-  return{id:uid(),date:dateFromOffset(Math.min(0,Math.round(+x.dayOffset||0))),desc:String(x.desc||'Gasto').slice(0,80),amount:+(+x.amount).toFixed(2),currency:cur,rate:cur==='ARS'?0:(S.rates[cur]||0),category:learnedCat(x.desc)||pick(CATS,x.category,'Otros'),payment:pick(PAYS,x.payment,'Otro'),shared,sharedWith:shared?String(x.sharedWith||(ariPaid?'Ari':'')):'',sharePct:pct,paidBy:ariPaid?'ari':'me',settled:false};
+  const vd=d=>(/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&!isNaN(new Date(d+'T00:00:00')))?d:null;
+  return{id:uid(),date:vd(x.date)||dateFromOffset(Math.min(0,Math.round(+x.dayOffset||0))),desc:String(x.desc||'Gasto').slice(0,80),amount:+(+x.amount).toFixed(2),currency:cur,rate:cur==='ARS'?0:(S.rates[cur]||0),category:learnedCat(x.desc)||pick(CATS,x.category,'Otros'),payment:pick(PAYS,x.payment,'Otro'),shared,sharedWith:shared?String(x.sharedWith||(ariPaid?'Ari':'')):'',sharePct:pct,paidBy:ariPaid?'ari':'me',settled:false};
 }
 
 /* ---------- recurrencia: cuotas y mensuales ---------- */
@@ -590,7 +671,9 @@ function expandRp(it,rp){
 }
 function lineOf(i,rp,ex){
   let s='✔ '+esc(i.desc)+' — '+fmt(i.amount,i.currency)+' · '+esc(i.category)+' · '+esc(i.payment)+(i.paidBy==='ari'?' · pagó Ari':'')+(i.shared?' · compartido'+(i.sharedWith?' con '+esc(i.sharedWith):'')+(i.sharePct===0&&i.paidBy!=='ari'?' · 100% de Ari, te lo debe':(i.paidBy==='ari'&&i.sharePct===100?' · 100% a tu cargo: se lo debés todo a Ari':' ('+i.sharePct+'% tuyo)')):'');
-  if(rp){const last=mLabel(mk(ex[ex.length-1].date));s+=rp.kind==='cuota'?' · '+rp.n+' cuotas de '+fmt(ex[0].amount,i.currency)+' hasta '+esc(last):' · todos los meses ('+rp.n+') hasta '+esc(last)}
+  if(i.date&&i.date!==today())s+=' · 📅 '+esc(dshort(i.date));
+  if(i.shared&&i.sharedWith&&!isAri(i.sharedWith))s+=' · <span class="warnline">⚠ «'+esc(i.sharedWith)+'» no es '+PARTNER+': no entra en el Ajuste</span>';
+  if(rp){const last=mLabel(mk(ex[ex.length-1].date),true);s+=rp.kind==='cuota'?' · '+rp.n+' cuotas de '+fmt(ex[0].amount,i.currency)+' hasta '+esc(last):' · todos los meses ('+rp.n+') hasta '+esc(last)}
   return s;
 }
 function updRp(){
@@ -637,7 +720,9 @@ async function send(){
   const base=groups.flatMap(g=>g.items);
   if(!base.length){wait.textContent='No encontré ningún monto. Probá con algo como: "Uber 3500 con tarjeta".';return}
   const lines=[];
-  groups.forEach(g=>g.items.forEach(it=>{const ex=expandRp(it,g.rp);ex.forEach(x=>S.expenses.push(x));lines.push(lineOf(it,g.rp,ex))}));
+  groups.forEach(g=>g.items.forEach(it=>{
+    const dup=!g.rp&&S.expenses.some(x=>x.date===it.date&&x.currency===it.currency&&Math.abs(x.amount-it.amount)<0.005&&lkey(x.desc)===lkey(it.desc));
+    const ex=expandRp(it,g.rp);ex.forEach(x=>S.expenses.push(x));lines.push(lineOf(it,g.rp,ex)+(dup?' · <span class="warnline">⚠ ya había uno igual ese día</span>':''))}));
   sel=mk(base[0].date);$('#month').value=sel;
   save();
   wait.innerHTML=lines.join('<br>')+(basic&&!basicNoted?'<div class="small muted" style="margin-top:4px">Interpretado en modo básico (sin IA). Podés corregir cualquier campo abajo.</div>':'');
@@ -653,8 +738,8 @@ function expRow(e){
   const open=openExp===e.id;
   const conv=e.currency!==S.base?` <span class="muted small">≈ ${fmt(toBase(e.amount,e.currency,e.rate))}</span>`:'';
   const mine=e.shared?`<div class="small muted">Tu parte: ${fmt(e.amount*e.sharePct/100,e.currency)}</div>`:'';
-  const tags=`${e.shared?' · <span class="tag">compartido</span>':''}${e.paidBy==='ari'?' · <span class="tag">pagó Ari</span>':''}${e.recurId?' · <span class="tag">'+(e.recurKind==='cuota'?'Cuota ':'Mensual ')+e.instNo+'/'+e.instTotal+'</span>':''}${e.shared&&e.sharePct===0&&e.paidBy!=='ari'?' · <span class="tag">100% Ari</span>':''}`;
-  const sh=e.shared?`<input type="number" min="0" max="100" value="${e.sharePct}" data-act="pct" data-id="${e.id}" style="width:70px" title="% que pagás vos" aria-label="Porcentaje que pagás vos"><span class="small muted">% tuyo</span><input type="text" value="${esc(e.sharedWith)}" placeholder="con quién" data-act="with" data-id="${e.id}" style="width:110px" aria-label="Con quién"><label class="chk"><input type="checkbox" data-act="settled" data-id="${e.id}"${e.settled?' checked':''}> Saldado</label>`:'';
+  const tags=`${e.shared?' · <span class="tag">compartido</span>':''}${e.paidBy==='ari'?' · <span class="tag">pagó Ari</span>':''}${e.recurId?' · <span class="tag">'+(e.recurKind==='cuota'?'Cuota ':'Mensual ')+e.instNo+'/'+e.instTotal+'</span>':''}${e.shared&&e.sharePct===0&&e.paidBy!=='ari'?' · <span class="tag">100% Ari</span>':''}${e.shared&&e.sharedWith&&!isAri(e.sharedWith)?' · <span class="tag warn" title="No entra en el Ajuste con '+PARTNER+'">⚠ con '+esc(e.sharedWith)+'</span>':''}`;
+  const sh=e.shared?`<input type="number" min="0" max="100" value="${e.sharePct}" data-act="pct" data-id="${e.id}" style="width:70px" title="% que pagás vos" aria-label="Porcentaje que pagás vos"><span class="small muted">% tuyo</span><input type="text" value="${esc(e.sharedWith)}" placeholder="con quién" data-act="with" data-id="${e.id}" style="width:110px" aria-label="Con quién"><label class="chk"><input type="checkbox" data-act="settled" data-id="${e.id}"${e.settled?' checked':''}> Saldado</label>${e.sharedWith&&!isAri(e.sharedWith)?`<button class="chip" data-act="makeari" data-id="${e.id}">Es ${PARTNER}</button>`:''}`:'';
   const editor=open?`<div class="edit">
     <div class="row"><label class="f grow">Descripción<input value="${esc(e.desc)}" data-act="xdesc" data-id="${e.id}"></label>
       <label class="f">Monto<input type="number" step="any" value="${e.amount}" data-act="xamt" data-id="${e.id}" style="width:120px"></label>
@@ -692,7 +777,7 @@ function renderGastos(){
     <div class="grid g3">
       <div class="stat"><div class="l">${mode==='mine'?'Gastado (mi parte)':'Gastado (total)'}</div><div class="v">${fmt(tot)}</div></div>
       <div class="stat"><div class="l">Gastos cargados</div><div class="v">${ex.length}</div></div>
-      <div class="stat"><div class="l">Compartidos (${shared.length}) · saldo pendiente</div><div class="v ${net>0.005?'good':net<-0.005?'bad':''}">${net>0.005?'▲ Te deben '+fmt(net):net<-0.005?'▼ Debés '+fmt(-net):'A mano'}</div></div>
+      <div class="stat"><div class="l">Compartidos (${shared.length}) · saldo de este mes</div><div class="v ${net>0.005?'good':net<-0.005?'bad':''}">${net>0.005?'▲ Te deben '+fmt(net):net<-0.005?'▼ Debés '+fmt(-net):'A mano'}</div><div class="small muted">Se ajusta con ${PARTNER} en ${esc(mLabel(addM(sel,1),true))}</div></div>
     </div>
   </div>`;
   $('#gListWrap').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Gastos del mes</h2><span class="small muted" id="gCount"></span></div>
@@ -937,7 +1022,7 @@ function renderStatic(){
   $('#budInputs').innerHTML=CATS.map(c=>`<label class="f">${esc(c)} (${S.base})<input type="number" min="0" value="${S.budgets[c]||''}" placeholder="0" data-act="budget" data-cat="${esc(c)}"></label>`).join('');
 }
 function renderDyn(){renderGastos();renderProyDyn();renderIngDyn();renderCom();renderCards();renderAdj();renderRecur();renderFlujo();renderPat();renderSetup();renderAlerts();renderMas();a11y()}
-function a11y(){document.querySelectorAll('button.x:not([aria-label])').forEach(b=>b.setAttribute('aria-label',b.title||'Quitar'))}
+function a11y(){document.querySelectorAll('button.x:not([aria-label])').forEach(b=>b.setAttribute('aria-label',b.title||'Quitar'));document.querySelectorAll('.seg').forEach(g=>{if(!g.hasAttribute('role'))g.setAttribute('role','group');g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')?'true':'false'))});document.querySelectorAll('.mic:not([aria-label])').forEach(b=>b.setAttribute('aria-label','Dictar por voz'))}
 function commit(full){snapAuto();save();if(full)renderStatic();renderDyn()}
 
 /* ---------- comisiones inmobiliarias ---------- */
@@ -977,8 +1062,9 @@ async function addCommission(){
     else{try{const r=await assetsApi.upload(await shrink(f));receipt=r.id}catch(e){warn='No se pudo subir el comprobante ('+((e&&e.code)||'error')+'). La comisión se guardó sin él; podés adjuntarlo después.'}}
   }
   const c={id:uid(),date,month:mk(date),operation:$('#cOp').value,jurisdiction:$('#cJur').value.trim(),address:$('#cAddr').value.trim(),agent:$('#cAgent').value.trim(),usd,ars,rate:(+$('#cRate').value||0)||(usd>0?(S.rates.USD||0):0),pending:$('#cPend').checked,receipt,createdAt:Date.now()};
+  if($('#cFac').checked)c.facturada=true;
   try{await commPut(c)}catch(e){cmsg('No se pudo guardar ('+((e&&e.code)||'error')+').',true);btn.disabled=false;return}
-  ['cAddr','cUsd','cArs','cBase'].forEach(i=>{$('#'+i).value=''});$('#cFile').value='';$('#cPend').checked=false;
+  ['cAddr','cUsd','cArs','cBase'].forEach(i=>{$('#'+i).value=''});$('#cFile').value='';$('#cPend').checked=false;$('#cFac').checked=false;
   sel=c.month;$('#month').value=sel;$('#iMonth').value=sel;
   btn.disabled=false;cmsg(warn||'Comisión guardada ✔',!!warn);
   renderDyn();
@@ -1237,7 +1323,7 @@ async function importCards(list){
   for(const c of list){if(!c||!c.id)continue;try{await cardPut(c);n++}catch(e){kmsg('Se importaron '+n+' resúmenes y después hubo un error ('+((e&&e.code)||'error')+').',true);return}}
   kmsg('Se importaron '+n+' resúmenes ✔');
 }
-function updKTotal(){const t=(+$('#kSub').value||0)-(+$('#kTax').value||0),o=sum(newShares,x=>x.amount);$('#kTotal').textContent=(t||o)?'Total a pagar: '+A(t)+' · Mi parte: '+A(t-o):''}
+function updKTotal(){const h=$('#kTaxHint');if(h)h.textContent=(+$('#kTax').value>0&&!(+$('#kUsd').value>0))?'⚠ Estás restando impuestos sin consumos en USD. El impuesto PAIS se resta solo si hubo consumos en dólares.':'';const t=(+$('#kSub').value||0)-(+$('#kTax').value||0),o=sum(newShares,x=>x.amount);$('#kTotal').textContent=(t||o)?'Total a pagar: '+A(t)+' · Mi parte: '+A(t-o):''}
 function renderShareChips(){
   $('#kShares').innerHTML=newShares.map((x,i)=>`<span class="tag">${esc(x.name)} · ${A(x.amount)} <button class="x" style="padding:0 4px" data-act="rmshare" data-i="${i}">✕</button></span>`).join('');
   updKTotal();
@@ -1473,7 +1559,7 @@ async function readStatement(file){
 function renderCards(){
   const pend=CARDS.filter(c=>!c.paid&&cDue(c)).map(c=>({c,d:daysTo(cDue(c))})).filter(x=>x.d<=7).sort((a,b)=>a.d-b.d);
   /* el aviso de tarjetas se muestra en renderAlerts */
-  const alerts=pend.length?`<div class="card" style="border-color:var(--warn)"><h2>Por pagar pronto</h2>${pend.map(x=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span><b>${esc(x.c.card)}</b>${x.c.bank?' · '+esc(x.c.bank):''} · ${A(cTotal(x.c))}${+x.c.usd?' + '+fmt(+x.c.usd,'USD'):''} <span class="${x.d<0?'bad':'muted'} small">${dayTxt(x.d)} (${esc(cDue(x.c))})</span></span><button class="chip" data-act="cardpay" data-id="${x.c.id}">Marcar pagada</button></div>`).join('')}</div>`:'';
+  const alerts=pend.length?`<div class="card" style="border-color:var(--warn)"><h2>Por pagar pronto</h2>${pend.map(x=>`<div class="row" style="justify-content:space-between;padding:4px 0"><span><b>${esc(x.c.card)}</b>${x.c.bank?' · '+esc(x.c.bank):''} · ${A(cTotal(x.c))}${+x.c.usd?' + '+fmt(+x.c.usd,'USD'):''} <span class="${x.d<0?'bad':'muted'} small">${dayTxt(x.d)} (${esc(dshort(cDue(x.c)))})</span></span><button class="chip" data-act="cardpay" data-id="${x.c.id}">Marcar pagada</button></div>`).join('')}</div>`:'';
   const list=CARDS.filter(c=>mk(cDue(c))===sel).sort((a,b)=>cDue(a).localeCompare(cDue(b)));
   const tTot=sum(list,cTotal),tMine=sum(list,cMine),tOwed=sum(list,cOwed),tUsd=sum(list,c=>+c.usd||0);
   const tUnpaid=sum(list.filter(c=>!c.paid),cTotal),nUnpaid=list.filter(c=>!c.paid).length;
@@ -1486,10 +1572,10 @@ function renderCards(){
   const bars=data.map((d,n)=>{const h1=d.t/mx*(H-30),h2=d.m/mx*(H-30),x=n*gw+8;return `<rect x="${x}" y="${H-18-h1}" width="18" height="${h1}" rx="3" fill="var(--accent)"/><rect x="${x+20}" y="${H-18-h2}" width="18" height="${h2}" rx="3" fill="var(--warn)"/><text x="${x+19}" y="${H-5}" text-anchor="middle">${esc(mLabel(d.k))}</text>`}).join('');
   const rows=list.map(c=>{
     const dd=cDue(c)?daysTo(cDue(c)):null;
-    const st=c.paid?`<span class="tag good">Pagada${c.paidDate?' · '+esc(c.paidDate):''}</span>`:(dd!==null&&dd<0?'<span class="tag bad">Vencida</span>':'<span class="tag">Pendiente</span>');
+    const st=c.paid?`<span class="tag good">Pagada${c.paidDate?' · '+esc(dshort(c.paidDate)):''}</span>`:(dd!==null&&dd<0?'<span class="tag bad">Vencida</span>':'<span class="tag">Pendiente</span>');
     const sh=(c.shares||[]).map((x,i)=>`<span class="tag">${esc(x.name)} · ${A(+x.amount||0)} <label class="chk"><input type="checkbox" data-act="cshpaid" data-id="${c.id}" data-i="${i}"${x.paid?' checked':''}> pagó</label><button class="x" style="padding:0 4px" data-act="cshdel" data-id="${c.id}" data-i="${i}" title="Quitar">✕</button></span>`).join(' ');
-    return `<div class="exp"><div class="exp-top"><div><b>${esc(c.card)}</b>${c.bank?' · '+esc(c.bank):''} ${st}<div class="small muted">${c.close?'Cierre '+esc(c.close)+' · ':''}Vence ${esc(cDue(c))}</div></div><div class="amt">${A(cTotal(c))}<div class="small muted">Mi parte: ${A(cMine(c))}</div>${+c.usd?`<div class="small muted">+ ${fmt(+c.usd,'USD')}</div>`:''}</div></div>
-    <div class="exp-ctl"><label class="chk"><input type="checkbox" data-act="cpaid" data-id="${c.id}"${c.paid?' checked':''}> Pagada</label>${calLinks(c)}<span class="small muted">Sub $</span><input type="number" step="any" value="${+c.sub||''}" data-act="csub" data-id="${c.id}" style="width:110px"><span class="small muted">Imp.</span><input type="number" step="any" value="${+c.tax||''}" data-act="ctax" data-id="${c.id}" style="width:90px"><span class="small muted">USD</span><input type="number" step="any" value="${+c.usd||''}" data-act="cusd" data-id="${c.id}" style="width:80px"><button class="x" data-act="delcard" data-t="✕" data-id="${c.id}" title="Borrar">✕</button></div>
+    return `<div class="exp"><div class="exp-top"><div><b>${esc(c.card)}</b>${c.bank?' · '+esc(c.bank):''} ${st}<div class="small muted">${c.close?'Cierre '+esc(dshort(c.close))+' · ':''}Vence ${esc(dshort(cDue(c)))}</div></div><div class="amt">${A(cTotal(c))}<div class="small muted">Mi parte: ${A(cMine(c))}</div>${+c.usd?`<div class="small muted">+ ${fmt(+c.usd,'USD')}</div>`:''}</div></div>
+    <div class="exp-ctl"><label class="chk"><input type="checkbox" data-act="cpaid" data-id="${c.id}"${c.paid?' checked':''}> Ya la pagué</label>${calLinks(c)}<span class="small muted">Sub $</span><input type="number" step="any" value="${+c.sub||''}" data-act="csub" data-id="${c.id}" style="width:110px"><span class="small muted">Imp.</span><input type="number" step="any" value="${+c.tax||''}" data-act="ctax" data-id="${c.id}" style="width:90px"><span class="small muted">USD</span><input type="number" step="any" value="${+c.usd||''}" data-act="cusd" data-id="${c.id}" style="width:80px"><button class="x" data-act="delcard" data-t="✕" data-id="${c.id}" title="Borrar">✕</button></div>
     <div class="exp-ctl">${sh}<input class="shn" list="dlPeople" placeholder="Persona" style="width:100px"><input class="sha" type="number" step="any" placeholder="$" style="width:100px"><button class="chip" data-act="cshadd" data-id="${c.id}">+ Parte</button></div></div>`;
   }).join('');
   $('#cardsDyn').innerHTML=`
@@ -1515,12 +1601,13 @@ function renderCards(){
 function applyGView(){
   setTimeout(applyComposer,0);
   $('#g-main').hidden=gView!=='main';$('#g-cards').hidden=gView!=='cards';$('#g-adj').hidden=gView!=='adj';
-  document.querySelectorAll('[data-act="gview"]').forEach(b=>{if(b.closest('.seg'))b.classList.toggle('on',b.dataset.v===gView)});
+  document.querySelectorAll('[data-act="gview"]').forEach(b=>{if(b.closest('.seg')){const on=b.dataset.v===gView;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}});
   renderCards();
 }
 
 /* ---------- ajuste con Ari ---------- */
 const PARTNER='Ari';
+function isAri(w){const n=String(w||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();return !n||/^ari(?![a-z0-9])/.test(n)}
 function amsg(t,bad){const m=$('#aMsg');if(!m)return;m.textContent=t||'';m.className='small '+(bad?'bad':'muted')}
 async function adjPut(a){
   if(dbCol){const{id,...rest}=a;await dbCol.doc('adj_'+id).set(rest)}
@@ -1530,18 +1617,19 @@ async function adjDel(id){
   if(dbCol)await dbCol.doc('adj_'+id).delete();
   else{S.adj=S.adj.filter(x=>x.id!==id);ADJ=S.adj;save();renderDyn()}
 }
-function prevShared(){const pm=addM(sel,-1);return S.expenses.filter(e=>e.shared&&mk(e.date)===pm&&(!e.sharedWith||/ari/i.test(e.sharedWith)))}
+function prevShared(){const pm=addM(sel,-1);return S.expenses.filter(e=>e.shared&&mk(e.date)===pm&&isAri(e.sharedWith))}
+function otherShared(){const pm=addM(sel,-1);return S.expenses.filter(e=>e.shared&&mk(e.date)===pm&&e.sharedWith&&!isAri(e.sharedWith)).sort((a,b)=>a.date.localeCompare(b.date))}
 function adjCalc(){
-  let b=0,total=0,paidMe=0,paidAri=0,myPart=0;
-  prevShared().filter(e=>!e.settled).forEach(e=>{const t=toBase(e.amount,e.currency,e.rate),mine=t*e.sharePct/100;total+=t;myPart+=mine;if(e.paidBy==='ari'){b-=mine;paidAri+=t}else{b+=t-mine;paidMe+=t}});
+  let b=0,total=0,paidMe=0,paidAri=0,myPart=0,ow=0,io=0,tr=0;
+  prevShared().filter(e=>!e.settled).forEach(e=>{const t=toBase(e.amount,e.currency,e.rate),mine=t*e.sharePct/100;total+=t;myPart+=mine;if(e.paidBy==='ari'){b-=mine;io+=mine;paidAri+=t}else{b+=t-mine;ow+=t-mine;paidMe+=t}});
   ADJ.filter(a=>a.month===sel).forEach(a=>{
     const t=toBase(+a.amount||0,a.currency,a.rate);
-    if(a.kind==='transfer'){b+=a.paidBy==='ari'?-t:t;return}
+    if(a.kind==='transfer'){const tt=a.paidBy==='ari'?-t:t;b+=tt;tr+=tt;return}
     const mine=t*(a.pct!=null?a.pct:50)/100;
     total+=t;myPart+=mine;
-    if(a.paidBy==='ari'){b-=mine;paidAri+=t}else{b+=t-mine;paidMe+=t}
+    if(a.paidBy==='ari'){b-=mine;io+=mine;paidAri+=t}else{b+=t-mine;ow+=t-mine;paidMe+=t}
   });
-  return{b,total,paidMe,paidAri,myPart};
+  return{b,total,paidMe,paidAri,myPart,ow,io,tr};
 }
 async function saveRent(){
   const by=$('#aRentBy').value,pct=Math.max(0,Math.min(100,+$('#aRentPct').value)),cur=$('#aRentCur').value;
@@ -1576,6 +1664,8 @@ function renderAdj(){
     return `<div class="exp"><div class="exp-top"><div><b${e.settled?' style="text-decoration:line-through;opacity:.6"':''}>${esc(e.desc)}</b><div class="small muted">${esc(e.date)} · ${esc(e.category)}${e.sharedWith?' · con '+esc(e.sharedWith):''} · ${ap?'pagó '+PARTNER:'pagué yo'}</div></div><div class="amt">${fmt2(t,e.currency)}<div class="small muted">${ap?'Mi parte: '+fmt2(mn,e.currency)+' (se la debo)':'Parte de '+PARTNER+': '+fmt2(ari,e.currency)+' ('+Math.round(100-e.sharePct)+'%)'}</div></div></div>
     <div class="exp-ctl"><label class="chk"><input type="checkbox" data-act="settled" data-id="${e.id}"${e.settled?' checked':''}> Ya saldado</label><button class="x" data-act="del" data-id="${e.id}" title="Borrar este gasto" aria-label="Borrar este gasto">✕</button></div></div>`;
   }).join('');
+  const oth=otherShared();
+  const othHtml=oth.length?`<div class="card" style="border-color:var(--warn)"><h2>⚠ No entran en el ajuste (${oth.length})</h2><p class="muted small" style="margin-top:0">Estos gastos de ${esc(mLabel(addM(sel,-1),true))} están compartidos con otra persona, no con ${PARTNER}. Si en realidad son con ${PARTNER} (por ejemplo, si el dictado escribió “él” o “área”), tocá “Es ${PARTNER}”.</p>${oth.map(e=>`<div class="exp"><div class="exp-top"><div><b>${esc(e.desc)}</b><div class="small muted">${esc(dshort(e.date))} · con ${esc(e.sharedWith)}</div></div><div class="amt">${fmt2(e.amount,e.currency)}</div></div><div class="exp-ctl"><button class="chip" data-act="makeari" data-id="${e.id}">Es ${PARTNER}</button></div></div>`).join('')}</div>`:'';
   const KT={rent:'Alquiler',rentexp:'Gastos alq.',other:'Gasto',transfer:'Transferencia'};
   const itemRows=items.map(a=>{
     const info=a.kind==='transfer'?(a.paidBy==='ari'?PARTNER+' me transfirió':'Le transferí a '+PARTNER):`Pagó ${a.paidBy==='ari'?PARTNER:'yo'} · mi parte ${a.pct!=null?a.pct:50}%`;
@@ -1583,12 +1673,18 @@ function renderAdj(){
   }).join('');
   el.innerHTML=`
   <div class="card"><h2>Ajuste con ${PARTNER} — ${esc(mLabel(sel,true))}</h2>
-    <div class="stat" style="margin-bottom:10px"><div class="l">Resultado</div><div class="v">${big}</div></div>
+    <div class="stat" style="margin-bottom:10px"><div class="l">Resultado del ajuste de ${esc(mLabel(sel,true))}</div><div class="v">${big}</div></div>
     <div class="grid g3">
       <div class="stat"><div class="l">Total compartido</div><div class="v">${fmt2(r.total)}</div></div>
       <div class="stat"><div class="l">Pagué yo</div><div class="v">${fmt2(r.paidMe)}</div></div>
       <div class="stat"><div class="l">Pagó ${PARTNER}</div><div class="v">${fmt2(r.paidAri)}</div></div>
     </div>
+    <details class="calc"><summary>¿Cómo se calculó?</summary><div class="small">
+      ${PARTNER} me debe por lo que pagué yo: <b>${fmt2(r.ow)}</b><br>
+      Yo le debo por lo que pagó ${PARTNER}: <b>${fmt2(r.io)}</b><br>
+      Transferencias entre ustedes: <b>${fmt2(r.tr)}</b>${r.tr>0.005?' (le transferí)':r.tr<-0.005?' (me transfirió)':''}<br>
+      Resultado = ${fmt2(r.ow)} − ${fmt2(r.io)} ${r.tr<0?'−':'+'} ${fmt2(Math.abs(r.tr))} = <b>${fmt2(r.b)}</b>${r.b>0.005?' (te debe '+PARTNER+')':r.b<-0.005?' (le debés a '+PARTNER+')':''}
+    </div></details>
     <p class="muted small" style="margin:10px 0 0">Mi parte de los gastos: ${fmt2(r.myPart)}. Incluye los compartidos de ${esc(mLabel(addM(sel,-1),true))} (cargados en Gastos), el alquiler y lo que agregues abajo. Las transferencias entre ustedes descuentan del saldo.</p>
   </div>
   <div class="card"><h2>Alquiler de ${esc(mLabel(sel,true))}</h2>
@@ -1602,6 +1698,7 @@ function renderAdj(){
     </div>
     <p class="muted small" style="margin:8px 0 0">Dejá un monto vacío y guardá para quitarlo.</p>
   </div>
+  ${othHtml}
   <div class="card"><h2>Gastos compartidos de ${esc(mLabel(addM(sel,-1),true))}</h2>
     ${prevRows||'<p class="empty">No hay gastos compartidos con '+PARTNER+' ese mes. En Gastos, marcá el gasto como compartido (y elegí quién pagó) con “'+PARTNER+'” en “con quién”.</p>'}</div>
   <div class="card"><h2>Cargados este mes</h2>${itemRows||'<p class="empty">Todavía no cargaste nada este mes.</p>'}</div>`;
@@ -1733,15 +1830,15 @@ function renderMas(){
     <p class="muted small">Es una traba para que otra persona no entre con tu celular desbloqueado. No encripta los datos.</p>`;
   }
   const ab=$('#aboutDyn');
-  setTimeout(()=>{if(ab)ab.textContent+=' Versión de la app: '+APP_V+'.'},0);
   if(ab)ab.textContent=window.claude?'Estás usando la versión dentro de Claude: gastos, ingresos y proyección se guardan en este navegador; comisiones, tarjetas y ajustes, en tu cuenta de Claude. Si también usás la app instalada desde GitHub, cada una tiene sus propios datos: elegí una como principal y pasá lo cargado con Exportar/Importar.':'Estás usando la app independiente: todo se guarda en este dispositivo, dentro del navegador. Para tener lo mismo en otro dispositivo, exportá el respaldo en uno e importalo en el otro.';
+  if(ab)ab.textContent+=' Versión de la app: '+APP_V+'.';
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(lockCfg()&&hiddenAt&&Date.now()-hiddenAt>120000)showLock()});
 
 /* ---------- acciones ---------- */
 function tab(t){
   ['gastos','proy','ing','mas'].forEach(n=>{$('#t-'+n).hidden=n!==t});
-  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  document.querySelectorAll('.tabs button').forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   applyComposer();window.scrollTo(0,0);
 }
 function applyComposer(){
@@ -1885,6 +1982,7 @@ document.addEventListener('click',e=>{
   else if(a==='cshadd'){const w=b.parentElement,n=w.querySelector('.shn').value.trim(),m=+w.querySelector('.sha').value,c=CARDS.find(x=>x.id===id);if(c&&n&&m>0)cardUpd(id,{shares:[...(c.shares||[]),{name:n,amount:m,paid:false}]})}
   else if(a==='cshdel'){const c=CARDS.find(x=>x.id===id);if(c)cardUpd(id,{shares:(c.shares||[]).filter((_,i)=>i!==+b.dataset.i)})}
   else if(a==='recdel')twoTap(b,'z'+id,()=>{const gone=S.expenses.filter(x=>x.recurId===id);S.expenses=S.expenses.filter(x=>x.recurId!==id);commit();toast('Serie borrada ('+gone.length+')',()=>{S.expenses.push(...gone);commit()})});
+  else if(a==='makeari'){const x=S.expenses.find(z=>z.id===id);if(x){x.sharedWith=PARTNER;commit();toast('Listo: ahora cuenta como compartido con '+PARTNER)}}
   else if(a==='recari'){S.expenses.forEach(x=>{if(x.recurId===id){x.paidBy='ari';x.shared=true;x.sharedWith='Ari';x.sharePct=100}});commit();toast('Listo: todas pagó Ari y las debés completas')}
   else if(a==='calics'){const c=CARDS.find(x=>x.id===id);if(c)icsDownload(c)}
   else if(a==='rmrecur')twoTap(b,'q'+id,()=>{const t0=today();S.expenses=S.expenses.filter(x=>!(x.recurId===id&&x.date>t0));commit()});
