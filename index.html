@@ -945,6 +945,7 @@ const commBase=c=>toBase(+c.usd||0,'USD',+c.rate>0?+c.rate:0)+toBase(+c.ars||0,'
 function incMonth(key){return sum(S.incomes.filter(i=>i.month===key),i=>toBase(i.amount,i.currency,i.rate))+sum(COMM.filter(c=>c.month===key&&!c.pending),commBase)}
 function cmsg(t,bad){const m=$('#cMsg');m.textContent=t||'';m.className='small '+(bad?'bad':'muted');m.style.marginTop='8px'}
 async function commPut(c){
+  const prev=COMM.find(x=>x.id===c.id);if(prev&&c.src==='juntos'){c.userEdit=Object.assign({},prev.userEdit);['date','operation','jurisdiction','address','agent','usd','ars','opDate'].forEach(k=>{if(prev[k]!==c[k])c.userEdit[k]=true})}
   if(dbCol){const{id,...rest}=c;await dbCol.doc('com_'+id).set(rest)}
   else{const i=S.commissions.findIndex(x=>x.id===c.id);if(i>=0)S.commissions[i]=c;else S.commissions.push(c);COMM=S.commissions;save();renderDyn()}
 }
@@ -1158,6 +1159,7 @@ function renderCom(){
   }).join('');
   fillForm();
   $('#comDyn').innerHTML=`
+  ${jgCard()}
   <div class="card"><h2>Comisiones de ${esc(mLabel(sel,true))}</h2>
     <div class="grid g3">
       <div class="stat"><div class="l">Operaciones</div><div class="v">${list.length}</div></div>
@@ -2033,6 +2035,51 @@ bubble('¡Hola! Contame tus gastos como si le escribieras a un amigo: monto, en 
   $('#bkNote').textContent=standalone?'Todo se guarda en este dispositivo, dentro del navegador. Hacé un respaldo de vez en cuando: incluye gastos, ingresos, comisiones con comprobantes, tarjetas y ajustes.':'Gastos, ingresos y proyección se guardan en este navegador; comisiones, tarjetas y ajustes, en tu cuenta. El respaldo incluye todo, comprobantes incluidos, para llevarlo a otro lugar.';
   if(!dl)$('#expBtn').hidden=true;
 })();
+
+/* ---------- Sincronización con Juntos Gestión (honorarios de martillero cobrados) ---------- */
+let JG={st:'',msg:'',at:'',n:0};
+function jgCard(){
+  if(window.claude)return '';
+  const last=S.jgAt?new Date(S.jgAt):null,n=COMM.filter(c=>c.src==='juntos').length;
+  const t=JG.st==='run'?'Sincronizando…':JG.msg||(last?`Última sincronización: ${last.toLocaleDateString('es-AR')} ${last.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})} · ${n} comisión${n===1?'':'es'} traída${n===1?'':'s'}.`:'Todavía no se sincronizó.');
+  return `<div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><h2 style="margin:0">Desde Juntos Gestión</h2><p class="small muted" style="margin:4px 0 0">Las comisiones que marcás como cobradas en «Mis honorarios» (operaciones desde noviembre 2026) se cargan solas acá. ${esc(t)}</p></div><button class="btn" onclick="jgSync(true)" ${JG.st==='run'?'disabled':''}>Sincronizar ahora</button></div></div>`;
+}
+let jgFb=null;
+async function jgInit(){
+  if(jgFb)return jgFb;
+  if(!window.FIREBASE_CONFIG){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='../embudo/firebase-config.js?v='+Date.now();sc.onload=res;sc.onerror=()=>rej(new Error('config'));document.head.appendChild(sc)})}
+  const b='https://www.gstatic.com/firebasejs/10.12.2/';
+  const [A,Au,F]=await Promise.all([import(b+'firebase-app.js'),import(b+'firebase-auth.js'),import(b+'firebase-firestore.js')]);
+  const app=A.getApps().length?A.getApp():A.initializeApp(window.FIREBASE_CONFIG);
+  const auth=Au.getAuth(app);
+  const user=await new Promise(res=>{const u=Au.onAuthStateChanged(auth,x=>{u();res(x)})});
+  jgFb={F,db:F.getFirestore(app),user};return jgFb;
+}
+async function jgSync(manual){
+  if(window.claude||JG.st==='run')return;
+  JG.st='run';JG.msg='';if(manual)renderDyn();
+  try{
+    const {F,db,user}=await jgInit();
+    if(!user){JG.msg='Para traerlas, entrá una vez a Juntos Gestión en este mismo navegador con tu cuenta.';return}
+    const snap=await F.getDocs(F.collection(db,'honorarios'));
+    const docs=snap.docs.map(d=>Object.assign({cid:d.id},d.data()));
+    const vivos=new Set(docs.map(d=>'jg_'+d.cid));let nuevos=0,cambios=0,quitados=0;
+    const list=S.commissions||(S.commissions=[]);
+    for(const d of docs){
+      const id='jg_'+d.cid,usd=+d.usd||0,ars=+d.ars||0;
+      const base={date:d.fechaCobro||today(),opDate:d.fechaOp||'',operation:d.operacion||'Venta',jurisdiction:d.juris||'',address:d.direccion||'',agent:d.agente||'',usd,ars,src:'juntos',cierreId:d.cid};
+      const i=list.findIndex(x=>x.id===id);
+      if(i<0){list.push(Object.assign({id,month:mk(base.date),rate:usd>0?(+d.cot||S.rates.USD||0):0,pending:false},base));nuevos++}
+      else{const cur=list[i],keep=cur.userEdit||{};const upd={};for(const k of Object.keys(base)){if(!keep[k]&&cur[k]!==base[k])upd[k]=base[k]}if(Object.keys(upd).length){Object.assign(cur,upd);cur.month=mk(cur.date);cambios++}}
+      if(d.agente&&!list[list.findIndex(x=>x.id===id)].userEdit?.agent){const ag=agentList();if(!ag.includes(d.agente))setAgents([...agentList(),d.agente])}
+    }
+    for(let i=list.length-1;i>=0;i--){if(list[i].src==='juntos'&&!vivos.has(list[i].id)){list.splice(i,1);quitados++}}
+    COMM=S.commissions;S.jgAt=new Date().toISOString();save();
+    JG.msg=manual?`Listo: ${nuevos} nueva${nuevos===1?'':'s'}, ${cambios} actualizada${cambios===1?'':'s'}${quitados?`, ${quitados} quitada${quitados===1?'':'s'} (ya no figuran como cobradas)`:''}.`:'';
+  }catch(e){JG.msg='No se pudo sincronizar ('+((e&&(e.code||e.message))||'error')+').'}
+  finally{JG.st='';renderDyn()}
+}
+if(!window.claude){setTimeout(()=>jgSync(false),1500);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')jgSync(false)})}
 </script>
 </body>
 </html>
