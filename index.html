@@ -528,6 +528,7 @@ section:not([hidden])>.card,section:not([hidden])>.hero,section:not([hidden])>.t
       <div class="row"><label class="f grow">Comprobante (imagen)<input id="cFile" type="file" accept="image/*"></label><button class="btn" id="cAdd" data-act="addcom">Agregar comisión</button></div>
       <div id="cMsg" class="small muted" style="margin-top:8px"></div>
     </div>
+    <div id="lotDyn"></div>
     <div id="comDyn"></div>
   </div>
 </section>
@@ -582,7 +583,7 @@ const PAL=['#2f6fed','#f2994a','#27ae60','#eb5757','#9b51e0','#56ccf2','#f2c94c'
 const PAYS=['Efectivo','Débito','Crédito','Transferencia','Mercado Pago','Otro'];
 const CURS=['ARS','USD','EUR','BRL'];
 const KEY='finanzas_v1';
-const APP_V='18-dic-2026 (v16)';
+const APP_V='19-dic-2026 (v17)';
 const $=s=>document.querySelector(s);
 const MC=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function updMonthLbl(){const m=document.getElementById('month'),l=document.getElementById('monthLbl');if(!m||!l)return;const mm=/^(\d{4})-(\d{2})$/.exec(m.value||'');l.textContent=mm?MC[+mm[2]-1]+' '+mm[1]:'—'}
@@ -887,6 +888,76 @@ async function send(){
 }
 
 /* ---------- render: gastos ---------- */
+/* ---------- comprobantes en lote (archivo comprobantes_lote.json) ---------- */
+var LOT=null,LOTIMG=[],LOTBUSY=false;
+function nrm(x){return String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
+function lotScore(c,r){
+  const a=nrm((c.address||'')+' '+(c.operation||'')),jn=nrm(jurNorm(c.jurisdiction));let sc=0;
+  if(r.alts.some(k=>a.includes(nrm(k))))sc+=10;
+  if(r.jur&&jn&&(r.jur==='CABA'?jn==='caba':jn.startsWith('provincia')))sc+=2;
+  if(r.usd>0&&Math.abs((+c.usd||0)-r.usd)<=1)sc+=3;
+  if(r.ars>0&&Math.abs((+c.ars||0)-r.ars)<=2)sc+=3;
+  if(['2026-10','2026-11','2026-12'].includes(c.month||''))sc+=1;
+  return sc;
+}
+function lotMatch(){
+  LOT.forEach(r=>{
+    const sc=COMM.map(c=>({c,s:lotScore(c,r)})).sort((a,b)=>b.s-a.s||(b.c.date||'').localeCompare(a.c.date||''));
+    r.cand=sc.map(x=>x.c.id);r.score=Object.fromEntries(sc.map(x=>[x.c.id,x.s]));
+    const best=sc[0],second=sc[1];
+    const ok=best&&best.s>=10&&!(second&&second.s===best.s);
+    const used=new Set(LOT.filter(o=>o!==r&&o.alts.join()===r.alts.join()).map(o=>o.sel));
+    r.sel=ok?best.c.id:'';r.on=!!r.sel&&!(COMM.find(c=>c.id===r.sel)||{}).receipt;r.payOn=false;
+  });
+}
+async function lotLoad(f){
+  if(!f)return;
+  try{
+    const o=JSON.parse(await f.text());
+    if(o.kind!=='comprobantes'||!Array.isArray(o.items)||!o.items.length)throw new Error('formato');
+    LOTIMG=o.items.map(i=>String(i.img||''));LOT=[];
+    o.items.forEach((it,ix)=>{(it.targets||[]).forEach(t=>LOT.push({ix,label:String(t.label||it.label||''),alts:(t.alts||[]).map(String),jur:String(it.jur||''),usd:+t.usd||+it.usd||0,ars:+t.ars||0,nota:String(it.nota||''),pay:!!it.pay}))});
+    lotMatch();lotRender();
+  }catch(e){LOT=null;LOTIMG=[];lotRender();toast('Ese archivo no es un lote de comprobantes válido.')}
+}
+function lotOpt(c,r){return `${c.receipt?'📎 ':''}${esc(c.address||'(sin domicilio)')} · ${esc(c.date||'')} · ${+c.usd?fmt(+c.usd,'USD'):''}${+c.usd&&+c.ars?' + ':''}${+c.ars?fmt(+c.ars,'ARS'):''}`}
+function lotRender(){
+  const el=$('#lotDyn');if(!el)return;
+  if(!assetsApi){el.innerHTML='';return}
+  if(!LOT){el.innerHTML=`<div class="card"><h2>📎 Comprobantes en lote</h2><p class="muted small" style="margin-top:0">Si tenés un archivo <b>comprobantes_lote.json</b> (te lo arma Claude a partir de las fotos), elegilo acá: la app propone a qué comisión va cada comprobante y vos confirmás antes de adjuntar.</p><label class="chip" style="cursor:pointer">Elegir archivo<input type="file" accept=".json,application/json" data-act="lotfile" hidden></label></div>`;return}
+  const n=LOT.filter(r=>r.on&&r.sel).length;
+  el.innerHTML=`<div class="card" style="border-color:var(--accent)"><div class="sec-h"><h2>📎 Revisá antes de adjuntar (${LOT.length})</h2><button class="chip" data-act="lotcancel">Cancelar</button></div>
+  <p class="muted small" style="margin-top:0">Cada comprobante propone una comisión. Corregí las que no coincidan; las que ya tienen comprobante quedan sin tildar para no pisarlo. Si un papel nombra varias comisiones, se copia a cada una.</p>
+  ${LOT.map((r,i)=>{const sel=COMM.find(c=>c.id===r.sel),opts=r.cand.map(id=>COMM.find(c=>c.id===id)).filter(Boolean);
+    return `<div class="exp"><div class="exp-top" style="align-items:flex-start"><div class="exp-l"><img src="${esc(LOTIMG[r.ix])}" alt="Comprobante ${esc(r.label)}" style="width:56px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)"><div><b>${esc(r.label)}</b>${r.nota?`<div class="small muted">${esc(r.nota)}</div>`:''}${sel&&sel.receipt?'<div class="small" style="color:var(--warn)">Esa comisión ya tiene comprobante</div>':''}</div></div></div>
+    <div class="exp-ctl"><label class="chk"><input type="checkbox" data-act="loton" data-i="${i}"${r.on&&r.sel?' checked':''}${r.sel?'':' disabled'}> Adjuntar</label>
+    <select data-act="lotsel" data-i="${i}" aria-label="Comisión para ${esc(r.label)}" style="flex:1;min-width:0"><option value="">— elegir comisión —</option>${opts.map(c=>`<option value="${esc(c.id)}"${c.id===r.sel?' selected':''}>${lotOpt(c)}</option>`).join('')}</select></div>
+    ${r.pay&&r.sel?`<div class="exp-ctl"><label class="chk"><input type="checkbox" data-act="lotpay" data-i="${i}"${r.payOn?' checked':''}> Marcar factura hecha y que me pagaron IVA e IIBB (lo dice el papel)</label></div>`:''}</div>`}).join('')}
+  <div class="row" style="margin-top:12px"><button class="btn" data-act="lotapply"${n&&!LOTBUSY?'':' disabled'}>${LOTBUSY?'Adjuntando…':`Adjuntar ${n} comprobante${n===1?'':'s'}`}</button></div><div id="lotMsg" class="small muted" style="margin-top:8px"></div></div>`;
+}
+async function lotApply(){
+  if(LOTBUSY)return;LOTBUSY=true;lotRender();let ok=0,fail=0;
+  for(const r of LOT){
+    if(!r.on||!r.sel)continue;
+    const c=COMM.find(x=>x.id===r.sel);if(!c){fail++;continue}
+    try{
+      const up=await assetsApi.upload(dataToBlob(LOTIMG[r.ix]));const old=c.receipt;
+      const nc={...c,receipt:up.id};if(r.pay&&r.payOn){nc.facturada=true;nc.ivaPaid=true;nc.iibbPaid=true}
+      await commPut(nc);if(old){try{await assetsApi.delete(old)}catch(e){}}ok++;
+    }catch(e){fail++}
+  }
+  LOTBUSY=false;LOT=null;LOTIMG=[];lotRender();renderDyn();
+  toast(ok?`✔ Se adjuntaron ${ok} comprobante${ok===1?'':'s'}${fail?` (${fail} fallaron)`:''}.`:'No se pudo adjuntar ningún comprobante.');
+}
+document.addEventListener('change',e=>{const t=e.target,a=t.dataset&&t.dataset.act;if(!a||a.slice(0,3)!=='lot')return;
+  if(a==='lotfile'){lotLoad(t.files&&t.files[0]);t.value='';return}
+  const r=LOT&&LOT[+t.dataset.i];if(!r)return;
+  if(a==='lotsel'){r.sel=t.value;const c=COMM.find(x=>x.id===r.sel);r.on=!!c&&!c.receipt;r.payOn=false;lotRender()}
+  else if(a==='loton'){r.on=t.checked;lotRender()}
+  else if(a==='lotpay'){r.payOn=t.checked;lotRender()}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-act^=lot]');if(!b)return;const a=b.dataset.act;
+  if(a==='lotcancel'){LOT=null;LOTIMG=[];lotRender()}else if(a==='lotapply')lotApply()});
+
 /* ---------- render: inicio ---------- */
 function renderHome(){
   const el=$('#homeDyn'),top=$('#homeTop');if(!el||!top)return;
@@ -1218,7 +1289,7 @@ function renderStatic(){
   $('#rateInputs').innerHTML=CURS.filter(c=>c!=='ARS').map(c=>`<label class="f">1 ${c} en ARS<input type="number" step="any" value="${S.rates[c]}" data-act="rate" data-cur="${c}" style="width:110px"></label>`).join('');
   $('#budInputs').innerHTML=CATS.map(c=>`<label class="f">${esc(c)} (${S.base})<input type="number" min="0" value="${S.budgets[c]||''}" placeholder="0" data-act="budget" data-cat="${esc(c)}"></label>`).join('');
 }
-function renderDyn(){renderHome();renderGastos();renderProyDyn();renderIngDyn();renderCom();renderCards();renderAdj();renderRecur();renderFlujo();renderPat();renderSetup();renderAlerts();renderMas();a11y()}
+function renderDyn(){renderHome();try{lotRender()}catch(e){}renderGastos();renderProyDyn();renderIngDyn();renderCom();renderCards();renderAdj();renderRecur();renderFlujo();renderPat();renderSetup();renderAlerts();renderMas();a11y()}
 const A11L={agren:'Nombre del agente',comars:'Comisión en pesos',comrate:'Cambio propio',comusd:'Comisión en USD',csub:'Subtotal en pesos',ctax:'Impuestos que restan',cusd:'Consumos en USD',comagent:'Agente',comjur:'Jurisdicción'};
 function a11y(){document.querySelectorAll('input:not([type=hidden]):not([type=file]):not([aria-label]),select:not([aria-label])').forEach(el=>{if(el.labels&&[...el.labels].some(l=>l.textContent.trim()))return;const t=A11L[el.dataset.act]||el.title||el.placeholder;if(t)el.setAttribute('aria-label',t)});document.querySelectorAll('.scroll:not([tabindex])').forEach(d=>{d.tabIndex=0;d.setAttribute('role','region');const h=d.previousElementSibling,hh=(h&&/^H[23]$/.test(h.tagName)?h.textContent:(d.closest('.card')&&d.closest('.card').querySelector('h2')||{}).textContent)||'';d.setAttribute('aria-label','Tabla'+(hh?': '+hh.trim().slice(0,40):'')+' '+(1+[...document.querySelectorAll('.scroll')].indexOf(d)))});document.querySelectorAll('#kSub,#kTax,#kUsd').forEach(()=>{});document.querySelectorAll('button.x:not([aria-label])').forEach(b=>b.setAttribute('aria-label',b.title||'Quitar'));document.querySelectorAll('.seg').forEach(g=>{if(!g.hasAttribute('role'))g.setAttribute('role','group');g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.classList.contains('on')?'true':'false'))});document.querySelectorAll('.mic:not([aria-label])').forEach(b=>b.setAttribute('aria-label','Dictar por voz'))}
 function commit(full){snapAuto();save();if(full)renderStatic();renderDyn()}
